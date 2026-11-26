@@ -467,7 +467,7 @@ export type TopClothesSchema = {
           is_paused: boolean
           max_faqs: number | null
           max_products: number | null
-          plan_tier: Database["public"]["Enums"]["plan_tier"]
+          plan_tier: Database["top_clothes"]["Enums"]["plan_tier"]
           updated_at: string
           user_id: string
         }
@@ -489,7 +489,7 @@ export type TopClothesSchema = {
           is_paused?: boolean
           max_faqs?: number | null
           max_products?: number | null
-          plan_tier?: Database["public"]["Enums"]["plan_tier"]
+          plan_tier?: Database["top_clothes"]["Enums"]["plan_tier"]
           updated_at?: string
           user_id: string
         }
@@ -511,7 +511,7 @@ export type TopClothesSchema = {
           is_paused?: boolean
           max_faqs?: number | null
           max_products?: number | null
-          plan_tier?: Database["public"]["Enums"]["plan_tier"]
+          plan_tier?: Database["top_clothes"]["Enums"]["plan_tier"]
           updated_at?: string
           user_id?: string
         }
@@ -587,19 +587,19 @@ export type TopClothesSchema = {
         Row: {
           created_at: string
           id: string
-          role: Database["public"]["Enums"]["app_role"]
+          role: Database["top_clothes"]["Enums"]["app_role"]
           user_id: string
         }
         Insert: {
           created_at?: string
           id?: string
-          role?: Database["public"]["Enums"]["app_role"]
+          role?: Database["top_clothes"]["Enums"]["app_role"]
           user_id: string
         }
         Update: {
           created_at?: string
           id?: string
-          role?: Database["public"]["Enums"]["app_role"]
+          role?: Database["top_clothes"]["Enums"]["app_role"]
           user_id?: string
         }
         Relationships: []
@@ -648,7 +648,7 @@ export type TopClothesSchema = {
       get_staff_owner_id: { Args: { _user_id: string }; Returns: string }
       has_role: {
         Args: {
-          _role: Database["public"]["Enums"]["app_role"]
+          _role: Database["top_clothes"]["Enums"]["app_role"]
           _user_id: string
         }
         Returns: boolean

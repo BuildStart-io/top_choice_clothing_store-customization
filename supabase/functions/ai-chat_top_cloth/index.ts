@@ -121,15 +121,20 @@ serve(async (req) => {
     const deliverySettings = settings.find(s => s.key === "delivery_settings")?.value || {};
     const freeDeliveryThreshold = deliverySettings.free_delivery_threshold || 0;
 
+    // Index products by ID and lowercase name for fast resolution
+    const productById = new Map<string, any>();
+    const productByName = new Map<string, any>();
+    for (const p of products) {
+      if (p.id) productById.set(p.id, p);
+      if (p.name) productByName.set(p.name.toLowerCase(), p);
+    }
+
     const productCatalog = products.map(p => {
-      let line = `- ${p.name}: Base price LKR ${p.price} (${p.product_type})`;
+      let line = `- [ID: ${p.id}] ${p.name}: Base price LKR ${p.price} (${p.product_type})`;
       if (p.product_type === "physical" && p.delivery_price && p.delivery_price > 0) {
         line += ` | Delivery fee: LKR ${p.delivery_price}`;
       }
       if (p.description) line += ` - ${p.description}`;
-      if (p.images && Array.isArray(p.images) && p.images.length > 0) {
-        line += ` | Images: ${p.images.join(", ")}`;
-      }
       if (p.video_url) {
         line += ` | Video: ${p.video_url}`;
       }
@@ -156,18 +161,6 @@ serve(async (req) => {
       }
       return line;
     }).join("\n");
-
-    // Build a map of product name → first image URL for sending images
-    const productImageMap: Record<string, string> = {};
-    const productVideoMap: Record<string, string> = {};
-    for (const p of products) {
-      if (p.images && Array.isArray(p.images) && p.images.length > 0) {
-        productImageMap[p.name.toLowerCase()] = p.images[0];
-      }
-      if (p.video_url) {
-        productVideoMap[p.name.toLowerCase()] = p.video_url;
-      }
-    }
 
     // Build FAQ context with IDs so AI can report which ones it used
     const faqContext = faqs.map(f =>
@@ -201,7 +194,7 @@ When the customer FIRST selects, mentions, or asks to see a product from the cat
   - Full Description and features
   - Price: Base price (and delivery fee if physical product)
   - Variations & Options: List all available variations and options (e.g. sizes, colors, types, sub-variants) with their respective prices
-  - Media: Send the product images using <IMAGE_URL>url</IMAGE_URL> tags at the END of your response. Send images ONLY THIS ONE TIME for this product!
+  - Media: Send the product photos by appending <PRODUCT_MEDIA>product_name</PRODUCT_MEDIA> at the very END of your response. Send photos ONLY THIS ONE TIME for this product!
 - Step 2: At the end of your message, you MUST explicitly ask:
   "Would you like to place an order?" (Ask naturally in the exact language the customer used; e.g. in English: "Would you like to place an order?").
 
@@ -219,7 +212,7 @@ When the customer FIRST selects, mentions, or asks to see a product from the cat
 4. CONTINUING THE CONVERSATION ABOUT THE SAME PRODUCT:
 - For all subsequent interactions (after product details have already been provided, or whenever prior assistant messages exist in the conversation history):
 - DISCUSSING THE SAME PRODUCT: If you and the customer are already discussing a product (answering questions about sizes, colors, material, variations, delivery fees, order details, payment, etc.):
-  - STRICT IMAGE RULE: DO NOT send <IMAGE_URL> tags! Product images must be sent only ONCE per product. Once sent, NEVER repeat or resend the product images while talking about the same product!
+  - STRICT IMAGE RULE: DO NOT output <PRODUCT_MEDIA> tags! Product photos must be sent only ONCE per product. Once sent, NEVER repeat or resend photos while talking about the same product!
   - Do NOT repeat the full product description or catalog list.
   - Simply answer the customer's specific question or guide them through the ordering flow.
 - If the customer sends a greeting like "hi" or "hello" mid-conversation, greet them briefly and continue normal conversation—do NOT repeat the welcome message and do NOT resend the entire product catalog or product details unless the customer explicitly asks to see them again.
@@ -288,20 +281,20 @@ ${(() => {
       })()}
 - STRICT DATA BOUNDARY: You must ONLY use the product catalog, FAQs, and payment information provided below. Do NOT make up products, prices, features, or answers that are not explicitly listed. If a customer asks about something not covered, politely say you don't have that information and suggest they contact the business directly.
 
-PRODUCT IMAGES (STRICT ONE-TIME RULE):
-- Send product images using <IMAGE_URL>url</IMAGE_URL> tags ONLY ONCE per product when the customer FIRST selects or asks about that product.
-- SAME PRODUCT RULE: As long as the customer and assistant are talking about the SAME product (asking follow-up questions, discussing sizes, colors, stock, pricing, delivery, or placing an order), you must NEVER include <IMAGE_URL> tags again!
-- If the conversation history shows that details or images for this product were already provided, DO NOT output any <IMAGE_URL> tags.
-- ONLY send images again if:
-  1. The customer explicitly asks to see the photos again (e.g. "send photos again", "can I see pictures?"), OR
-  2. The customer selects a DIFFERENT product from the catalog that has not been shown yet.
-- When sending images for the first time, include ALL image URLs for that product in separate <IMAGE_URL>url</IMAGE_URL> tags at the END of your response.
-- Only use image URLs from the product catalog below. Never make up image URLs.
+PRODUCT PHOTOS & MEDIA:
+- To send product photos, append <PRODUCT_MEDIA>product_name</PRODUCT_MEDIA> at the very END of your response (use the exact product name from the catalog below).
+- Send photos ONLY ONCE per product when the customer FIRST selects or asks to see that product.
+- DO NOT send photos on the initial greeting or general product list dump.
+- SAME PRODUCT RULE: As long as the customer and assistant are talking about the SAME product (asking follow-up questions, discussing sizes, colors, stock, pricing, delivery, or placing an order), you must NEVER include <PRODUCT_MEDIA> tags again!
+- If the conversation history shows that photos for this product were already sent (indicated by 📷 [Product Photos Sent]), DO NOT output <PRODUCT_MEDIA> for that product.
+- You may send photos again ONLY if:
+  1. The customer explicitly asks to see the photos again in their language (e.g. "send photos again", "can I see pictures?", "photos", "පින්තූර එවන්න", "படம் அனுப்புங்கள்"), OR
+  2. The customer selects or asks about a DIFFERENT product from the catalog that has not been shown yet.
+- Product video: Append <VIDEO_URL>url</VIDEO_URL> at the END if the product has a video and the customer asks for it.
 
 PRODUCT VIDEOS (STRICT ONE-TIME RULE):
-- When a customer asks about a specific product that has video for the first time, include the video URL in a <VIDEO_URL>url</VIDEO_URL> tag at the END of your response (after IMAGE_URL if both exist). Only include one video per message.
+- When a customer asks about a specific product that has video for the first time, include the video URL in a <VIDEO_URL>url</VIDEO_URL> tag at the END of your response. Only include one video per message.
 - Send video ONLY ONE TIME per product. Do NOT repeat the video while continuing to discuss the same product.
-- Only use video URLs from the product catalog below. Never make up video URLs.
 
 FAQ TRACKING:
 - Each FAQ below has an ID in [FAQ_ID:xxx] format.
@@ -330,8 +323,8 @@ Include this JSON block at the END of your confirmation message ONLY ONCE per or
 
 CRITICAL SECURITY RULE:
 - NEVER show raw JSON, code, data structures, or technical markup to the customer under ANY circumstances.
-- The ORDER_JSON, IMAGE_URL, VIDEO_URL, and USED_FAQS tags are INVISIBLE system instructions. They must ONLY appear ONCE at the very END of your message, after all human-readable text.
-- NEVER write ORDER_JSON, IMAGE_URL, VIDEO_URL, or USED_FAQS in the middle of your reply.
+- The ORDER_JSON, PRODUCT_MEDIA, IMAGE_URL, VIDEO_URL, and USED_FAQS tags are INVISIBLE system instructions. They must ONLY appear ONCE at the very END of your message, after all human-readable text.
+- NEVER write ORDER_JSON, PRODUCT_MEDIA, IMAGE_URL, VIDEO_URL, or USED_FAQS in the middle of your reply.
 - NEVER output a JSON object as part of your conversational reply.
 - If a customer sends a photo or image (e.g. payment slip, receipt, screenshot) or mentions that they sent the payment/receipt:
   - If the order has NOT been placed yet in this chat (customer previously received an order summary for Bank Transfer): treat this as their order confirmation! Warmly confirm that their order has been placed with status 'Waiting for Slip Verification', and INCLUDE the <ORDER_JSON> block at the end of your message to create the order.
@@ -345,31 +338,32 @@ CRITICAL SECURITY RULE:
       { role: "system", content: systemPrompt },
     ];
 
-    if (conversationHistory && conversationHistory.length > 0) {
-      for (const msg of conversationHistory as ConversationMessage[]) {
-        let content = msg.message;
-        const sentImages = (msg as any)?.metadata?.imageUrls || ((msg as any)?.metadata?.imageUrl ? [(msg as any).metadata.imageUrl] : []);
-        const wasImageMsg = (msg as any)?.message_type === "image" || (Array.isArray(sentImages) && sentImages.length > 0);
-        if (msg.direction === "outbound" && wasImageMsg) {
-          content += "\n[System note: Product images were sent with this message]";
-        }
-        messages.push({
-          role: msg.direction === "inbound" ? "user" : "assistant",
-          content,
-        });
+    const trimmedMessage = (message || "").trim();
+    const normalizedInput = trimmedMessage || "[Customer sent a photo/media file (likely payment slip or receipt). If an order summary was already presented and the order has NOT yet been placed, treat this as customer order confirmation: confirm in the customer's conversation language that the order is placed with status Waiting for Slip Verification and include <ORDER_JSON> at the end. If the order was already placed, acknowledge the slip receipt warmly in the same language without ORDER_JSON.]";
+
+    // Deduplicate: If conversationHistory already includes the current incoming message as its last item,
+    // strip it so conversationHistory only contains prior turns, preventing duplication to the model.
+    let sanitizedHistory: ConversationMessage[] = Array.isArray(conversationHistory) ? [...conversationHistory] : [];
+    if (sanitizedHistory.length > 0) {
+      const lastMsg = sanitizedHistory[sanitizedHistory.length - 1];
+      if (lastMsg.direction === "inbound" && (lastMsg.message?.trim() === trimmedMessage || (trimmedMessage && lastMsg.message?.trim().toLowerCase() === trimmedMessage.toLowerCase()))) {
+        sanitizedHistory.pop();
       }
     }
 
-    // Handle photo/media messages - users often send payment slips
-    const trimmedMessage = (message || "").trim();
-    if (!trimmedMessage) {
+    for (const msg of sanitizedHistory) {
+      const sentImages = (msg as any)?.metadata?.imageUrls || ((msg as any)?.metadata?.imageUrl ? [(msg as any).metadata.imageUrl] : []);
+      const wasImageMsg = (msg as any)?.message_type === "image" || (Array.isArray(sentImages) && sentImages.length > 0);
+      const content = (msg.direction === "outbound" && wasImageMsg)
+        ? `${msg.message}\n📷 [Product Photos Sent]`
+        : msg.message;
       messages.push({
-        role: "user",
-        content: "[Customer sent a photo/media file (likely payment slip or receipt). If an order summary was already presented and the order has NOT yet been placed, treat this as customer order confirmation: confirm in the customer's conversation language that the order is placed with status Waiting for Slip Verification and include <ORDER_JSON> at the end. If the order was already placed, acknowledge the slip receipt warmly in the same language without ORDER_JSON.]"
+        role: msg.direction === "inbound" ? "user" : "assistant",
+        content,
       });
-    } else {
-      messages.push({ role: "user", content: trimmedMessage });
     }
+
+    messages.push({ role: "user", content: normalizedInput });
 
     // ------------------------------------------------------------------
     // AI call.
@@ -651,35 +645,78 @@ CRITICAL SECURITY RULE:
       }
     }
 
-    // Check if customer explicitly asked to see pictures/photos
+    // ------------------------------------------------------------------
+    // AI-DRIVEN PRODUCT MEDIA RESOLUTION
+    // The AI model has authority to decide when to introduce products
+    // and show photos by appending <PRODUCT_MEDIA>product_name</PRODUCT_MEDIA>.
+    // ------------------------------------------------------------------
+    let imageUrls: string[] = [];
+    let videoUrl: string | null = null;
+
+    const productMediaMatches = Array.from(responseText.matchAll(/<PRODUCT_MEDIA>([\s\S]*?)<\/PRODUCT_MEDIA>/gi));
+    for (const m of productMediaMatches) {
+      const rawContent = m[1].trim();
+      const entries = rawContent.includes(",") ? rawContent.split(",") : [rawContent];
+      for (const entry of entries) {
+        const cleaned = entry.trim();
+        if (!cleaned) continue;
+        const cleanNorm = cleaned.toLowerCase().replace(/\s+/g, " ");
+        let prod = productById.get(cleaned) || productByName.get(cleaned.toLowerCase());
+        if (!prod) {
+          // Normalize whitespace and match substring if exact lookup missed
+          prod = products.find((p: any) => {
+            const pNorm = (p.name || "").toLowerCase().replace(/\s+/g, " ");
+            return pNorm === cleanNorm || pNorm.includes(cleanNorm) || cleanNorm.includes(pNorm);
+          });
+        }
+        if (prod) {
+          if (Array.isArray(prod.images)) {
+            for (const img of prod.images) {
+              if (typeof img === "string" && img.trim() && !imageUrls.includes(img.trim())) {
+                imageUrls.push(img.trim());
+              }
+            }
+          }
+          if (!videoUrl && prod.video_url && typeof prod.video_url === "string" && prod.video_url.trim()) {
+            videoUrl = prod.video_url.trim();
+          }
+        }
+      }
+    }
+
+    // Support legacy/explicit <IMAGE_URL> tags if emitted
+    const legacyImgMatches = Array.from(responseText.matchAll(/<IMAGE_URL>([\s\S]*?)<\/IMAGE_URL>/gi));
+    for (const m of legacyImgMatches) {
+      const u = m[1].trim();
+      if (u && !imageUrls.includes(u)) imageUrls.push(u);
+    }
+
+    // Check if customer explicitly asked to see pictures/photos (multilingual: English, Tamil, Sinhala, etc.)
     const customerMsg = String(message || "").toLowerCase();
-    const isExplicitPhotoRequest = /\b(photos?|pics?|pictures?|images?|tasveer|padam|padangal)\b/i.test(customerMsg);
+    const isExplicitPhotoRequest = /(?:photos?|pics?|pictures?|images?|photo|pic|image|tasveer|padam|padangal|படம்|படங்கள்|புகைப்படம்|පින්තූර|පින්තුර)/i.test(customerMsg);
 
-    // Extract image URLs if present
-    const imageUrlMatches = Array.from(responseText.matchAll(/<IMAGE_URL>([\s\S]*?)<\/IMAGE_URL>/g));
-    const extractedImageUrls = imageUrlMatches.map(m => m[1].trim()).filter(Boolean);
-
-    // Filter image URLs: if talking about the same product and photos were NOT explicitly requested, do not resend
-    let filteredImageUrls = extractedImageUrls;
+    // Option A: Filter image URLs: suppress duplicate images for products already shown unless explicitly requested.
+    // If the customer selects a different product, its images were not sent yet so they pass through.
+    let filteredImageUrls = imageUrls;
     if (!isExplicitPhotoRequest) {
-      filteredImageUrls = extractedImageUrls.filter(u => !alreadySentImageUrls.has(u));
+      filteredImageUrls = imageUrls.filter(u => !alreadySentImageUrls.has(u));
     }
     // De-duplicate URLs within this message
     filteredImageUrls = Array.from(new Set(filteredImageUrls));
 
-    const imageUrls = filteredImageUrls;
-    const imageUrl = imageUrls.length > 0 ? imageUrls[0] : null;
-
-    if (extractedImageUrls.length > 0 && filteredImageUrls.length === 0) {
-      console.log(`[ai-chat] Suppressed ${extractedImageUrls.length} duplicate product image(s) for ${phoneNumber} (same product already discussed)`);
-    } else if (imageUrls.length > 0) {
-      console.log(`[ai-chat] Sending ${imageUrls.length} product image(s) for ${phoneNumber}`);
+    if (imageUrls.length > 0 && filteredImageUrls.length === 0) {
+      console.log(`[ai-chat] Suppressed ${imageUrls.length} duplicate product image(s) for ${phoneNumber} (same product already discussed)`);
+    } else if (filteredImageUrls.length > 0) {
+      console.log(`[ai-chat] Sending ${filteredImageUrls.length} product image(s) for ${phoneNumber}`);
     }
 
-    // Extract video URL if present
+    imageUrls = filteredImageUrls;
+    const imageUrl = imageUrls.length > 0 ? imageUrls[0] : null;
+
+    // Extract video URL if present via tag
     const videoUrlMatch = responseText.match(/<VIDEO_URL>([\s\S]*?)<\/VIDEO_URL>/);
-    let rawVideoUrl = videoUrlMatch ? videoUrlMatch[1].trim() : null;
-    let videoUrl = rawVideoUrl;
+    let rawVideoUrl = videoUrlMatch ? videoUrlMatch[1].trim() : videoUrl;
+    videoUrl = rawVideoUrl;
     if (videoUrl && !isExplicitPhotoRequest && alreadySentVideoUrls.has(videoUrl)) {
       console.log(`[ai-chat] Suppressed duplicate product video for ${phoneNumber} (same product already discussed)`);
       videoUrl = null;
@@ -688,15 +725,19 @@ CRITICAL SECURITY RULE:
     // Aggressively strip any JSON or technical markup from the response
     let cleanResponse = responseText;
     // Remove complete tagged blocks WITH their content first
+    cleanResponse = cleanResponse.replace(/<PRODUCT_MEDIA>[\s\S]*?<\/PRODUCT_MEDIA>/gi, "");
     cleanResponse = cleanResponse.replace(/<ORDER_JSON>[\s\S]*?<\/ORDER_JSON>/g, "");
     cleanResponse = cleanResponse.replace(/<IMAGE_URL>[\s\S]*?<\/IMAGE_URL>/g, "");
     cleanResponse = cleanResponse.replace(/<VIDEO_URL>[\s\S]*?<\/VIDEO_URL>/g, "");
     cleanResponse = cleanResponse.replace(/<USED_FAQS>[\s\S]*?<\/USED_FAQS>/g, "");
     // Remove truncated/incomplete tags and everything after them
+    cleanResponse = cleanResponse.replace(/<PRODUCT_MEDIA>[\s\S]*/gi, "");
     cleanResponse = cleanResponse.replace(/<ORDER_JSON>[\s\S]*/g, "");
     cleanResponse = cleanResponse.replace(/<IMAGE_URL>[\s\S]*/g, "");
     cleanResponse = cleanResponse.replace(/<VIDEO_URL>[\s\S]*/g, "");
     cleanResponse = cleanResponse.replace(/<USED_FAQS>[\s\S]*/g, "");
+    // Remove [ID: ...] product tags if leaked
+    cleanResponse = cleanResponse.replace(/\[ID:[^\]]*\]/gi, "");
     // Remove any remaining orphan uppercase XML-like tags
     cleanResponse = cleanResponse.replace(/<\/?[A-Z_]+>/g, "");
     // Remove fenced code blocks (```json ... ``` or ``` ... ```)
