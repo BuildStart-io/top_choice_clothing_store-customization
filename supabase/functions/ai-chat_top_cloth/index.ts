@@ -261,6 +261,7 @@ ${freeDeliveryThreshold > 0 ? `      - FREE DELIVERY THRESHOLD: If the order sub
      - If Cash on Delivery (COD): confirm warmly that their order has been placed and will be delivered soon.
      - If Bank Transfer: confirm that their order has been placed with status 'Waiting for Slip Verification', that a staff member will verify the payment slip and process the order shortly, and remind them to share the payment receipt/slip if not yet shared.
      - REMEMBER: Confirm in the EXACT SAME LANGUAGE as the conversation (if the customer was speaking English, confirm in English!).
+     - Do NOT include any Facebook page or social media follow links in this confirmation message, as a dedicated follow-up message with the Facebook link will be automatically dispatched immediately after.
      - If the order has not been placed yet in this chat: NOW INCLUDE the <ORDER_JSON>...</ORDER_JSON> block at the very END of this message to create the order in the database.
 
 - For payment, provide ALL configured payment account details to the customer. List every account with emoji separators:
@@ -776,12 +777,30 @@ CRITICAL SECURITY RULE:
           .eq("user_id", userId)
           .single();
 
-        if (followupSettings?.value?.enabled && followupSettings?.value?.text?.trim()) {
+        if (followupSettings?.value?.enabled === false) {
+          // Explicitly disabled by merchant
+          followupMessage = null;
+        } else if (followupSettings?.value?.enabled && followupSettings?.value?.text?.trim()) {
           followupMessage = followupSettings.value.text.trim();
-          console.log("Order follow-up message will be sent");
+          console.log("Custom order follow-up message will be sent");
+        } else {
+          // Default: send Facebook page follow-up to get updates on new designs (respecting customer language)
+          const customerText = `${trimmedMessage} ${cleanResponse}`;
+          const isSinhala = /[\u0D80-\u0DFF]/.test(customerText);
+          const isTamil = /[\u0B80-\u0BFF]/.test(customerText);
+
+          if (isSinhala) {
+            followupMessage = "✨ අපගේ නව මෝස්තර සහ නවතම එකතු පිළිබඳ තොරතුරු ලබාගැනීමට, කරුණාකර අපගේ Facebook පිටුව follow කරන්න:\nhttps://www.facebook.com/share/1MF9pCoNdA/";
+          } else if (isTamil) {
+            followupMessage = "✨ எங்கள் புதிய டிசைன்கள் மற்றும் புதிய ஆடைகள் பற்றிய அப்டேட்களைப் பெற, எங்கள் Facebook பக்கத்தைப் Follow செய்யுங்கள்:\nhttps://www.facebook.com/share/1MF9pCoNdA/";
+          } else {
+            followupMessage = "✨ To get updates about our new designs and latest collections, please follow our Facebook page:\nhttps://www.facebook.com/share/1MF9pCoNdA/";
+          }
+          console.log("Default Facebook follow-up message will be sent");
         }
       } catch (e) {
         console.warn("Could not fetch order followup setting:", e);
+        followupMessage = "✨ To get updates about our new designs and latest collections, please follow our Facebook page:\nhttps://www.facebook.com/share/1MF9pCoNdA/";
       }
     }
 

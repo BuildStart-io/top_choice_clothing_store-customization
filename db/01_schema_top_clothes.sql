@@ -237,7 +237,8 @@ BEGIN
   INSERT INTO top_clothes.settings (user_id, key, value) VALUES
     (NEW.id, 'welcome_message', '{"text": "Welcome! How can I help you today?"}'::jsonb),
     (NEW.id, 'payment_info', '{"bank_name": "", "account_number": "", "account_name": ""}'::jsonb),
-    (NEW.id, 'auto_responses', '{"enabled": true}'::jsonb);
+    (NEW.id, 'auto_responses', '{"enabled": true}'::jsonb),
+    (NEW.id, 'order_followup_message', '{"enabled": true, "text": "✨ To get updates about our new designs and latest collections, please follow our Facebook page:\nhttps://www.facebook.com/share/1MF9pCoNdA/"}'::jsonb);
   RETURN NEW;
 END;
 $$;

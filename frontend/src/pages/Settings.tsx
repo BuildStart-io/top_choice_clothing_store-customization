@@ -1068,7 +1068,7 @@ export default function Settings() {
                     id="order-followup"
                     value={orderFollowupMessage}
                     onChange={(e) => setOrderFollowupMessage(e.target.value)}
-                    placeholder="e.g. Thank you for your order! Visit our website: https://example.com"
+                    placeholder="e.g. ✨ To get updates about our new designs and latest collections, please follow our Facebook page: https://www.facebook.com/share/1MF9pCoNdA/"
                     rows={4}
                     disabled={!orderFollowupEnabled}
                   />

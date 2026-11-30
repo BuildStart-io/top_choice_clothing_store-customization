@@ -389,8 +389,9 @@ async function processMessage(
   // Send text message last
   await sendWhatsApp(supabaseUrl, supabaseServiceKey, phoneNumber, replyMessage, null, sessionApiKey);
 
-  // Send order follow-up message if present
+  // Send order follow-up message if present (with short delay so messages arrive in sequence)
   if (followupMessage) {
+    await new Promise((r) => setTimeout(r, 800));
     console.log(`[${corrId}] Sending order follow-up message`);
     await sendWhatsApp(supabaseUrl, supabaseServiceKey, phoneNumber, followupMessage, null, sessionApiKey);
     // Store follow-up in conversation history
